@@ -74,7 +74,7 @@ export default function HomePage() {
             href="/how-to"
             className="text-sm text-blue-400 hover:text-blue-300 underline underline-offset-2"
           >
-            How to get started →
+            How to update →
           </Link>
         </div>
       </header>
