@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import type { LoopUser } from "@/lib/config";
 import type { WorkflowRun } from "@/lib/github";
 import UserCard from "@/components/UserCard";
@@ -60,13 +61,21 @@ export default function HomePage() {
     <div className="flex min-h-screen flex-col">
       {/* Header */}
       <header className="border-b border-slate-800 bg-slate-900/80 px-4 py-5 backdrop-blur-sm sticky top-0 z-10">
-        <div className="mx-auto max-w-3xl">
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            LoopDater
-          </h1>
-          <p className="mt-0.5 text-sm text-slate-400">
-            Keep your family&apos;s Loop app up to date
-          </p>
+        <div className="mx-auto max-w-3xl flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white">
+              LoopDater
+            </h1>
+            <p className="mt-0.5 text-sm text-slate-400">
+              Keep your family&apos;s Loop app up to date
+            </p>
+          </div>
+          <Link
+            href="/how-to"
+            className="text-sm text-blue-400 hover:text-blue-300 underline underline-offset-2"
+          >
+            How to get started →
+          </Link>
         </div>
       </header>
 
