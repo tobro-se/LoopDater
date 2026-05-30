@@ -2,7 +2,7 @@
 
 A small web app for triggering [Loop](https://loopkit.github.io/loopdocs/) app builds for family members — without needing a Mac, Xcode, or any technical knowledge.
 
-Built for my daughter and ex-wife who use Loop (a DIY automated insulin delivery app) and need their TestFlight build refreshed every 90 days.
+Built for my daughter and Lisen who use Loop (a DIY automated insulin delivery app) and need their TestFlight build refreshed every 90 days.
 
 ## What it does
 

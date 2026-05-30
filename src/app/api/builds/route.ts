@@ -13,7 +13,7 @@ function mockData(): { user: LoopUser; run: WorkflowRun | null }[] {
       run: { id: 1, status: "completed", conclusion: "success", created_at: daysAgo(3), html_url: "https://github.com" },
     },
     {
-      user: { id: "exwife", name: "Sarah", repo: "LoopWorkspace-Sarah", workflowFile: "4 Build Loop.yml", testflightEmail: "sarah@example.com" },
+      user: { id: "lisen", name: "Lisen", repo: "LoopWorkspace-Lisen", workflowFile: "4 Build Loop.yml", testflightEmail: "lisen@example.com" },
       run: { id: 2, status: "completed", conclusion: "success", created_at: daysAgo(80), html_url: "https://github.com" },
     },
     {
