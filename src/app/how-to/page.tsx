@@ -56,6 +56,48 @@ export default function HowToPage() {
             happens automatically. Here&apos;s all you need to do.
           </p>
 
+          {/* Before you start */}
+          <div className="mt-8 rounded-2xl border border-slate-700 bg-slate-800 p-5">
+            <h3 className="text-lg font-semibold text-slate-100">Before you start</h3>
+            <p className="mt-1 text-sm leading-relaxed text-slate-400">
+              Make sure you have these two things on your iPhone — you only need to set them up once.
+            </p>
+            <div className="mt-4 flex flex-col gap-4">
+
+              <div className="flex items-start gap-4">
+                <span className="text-2xl">✈️</span>
+                <div>
+                  <p className="text-sm font-medium text-slate-200">TestFlight installed</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-slate-400">
+                    TestFlight is Apple&apos;s free app for installing beta and developer apps.
+                    You need it to install Loop on your phone.
+                  </p>
+                  <a
+                    href="https://apps.apple.com/us/app/testflight/id899247664"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-block text-sm text-blue-400 underline underline-offset-2 hover:text-blue-300"
+                  >
+                    Download TestFlight from the App Store →
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-4">
+                <span className="text-2xl">📩</span>
+                <div>
+                  <p className="text-sm font-medium text-slate-200">Accepted your TestFlight invitation</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-slate-400">
+                    Tobias will send you an email invitation to join the Loop app in TestFlight.
+                    Open that email on your iPhone and tap <strong className="text-slate-300">Accept</strong> — you only need to do this once.
+                    After that, Loop will appear in your TestFlight app and you can install updates any time.
+                  </p>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
           {/* Steps */}
           <div className="mt-8 flex flex-col gap-4">
             {steps.map((step) => (
