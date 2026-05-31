@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { LoopUser } from "@/lib/config";
 import type { WorkflowRun } from "@/lib/github";
 import UserCard from "@/components/UserCard";
@@ -34,6 +35,12 @@ export default function HomePage() {
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
 
   const mock = process.env.NEXT_PUBLIC_MOCK === "true";
+  const router = useRouter();
+
+  async function handleSignOut() {
+    await fetch("/api/auth", { method: "DELETE" });
+    router.push("/pin");
+  }
 
   const fetchBuilds = useCallback(async () => {
     try {
@@ -70,12 +77,25 @@ export default function HomePage() {
               Keep your family&apos;s Loop app up to date
             </p>
           </div>
-          <Link
-            href="/how-to"
-            className="text-sm text-blue-400 hover:text-blue-300 underline underline-offset-2"
-          >
-            How to update →
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/how-to"
+              className="text-sm text-blue-400 hover:text-blue-300 underline underline-offset-2"
+            >
+              How to update →
+            </Link>
+            <button
+              onClick={() => void handleSignOut()}
+              title="Lock"
+              aria-label="Lock screen"
+              className="flex items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+            >
+              {/* Lock icon */}
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+                <path fillRule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z" clipRule="evenodd" />
+              </svg>
+            </button>
+          </div>
         </div>
       </header>
 
