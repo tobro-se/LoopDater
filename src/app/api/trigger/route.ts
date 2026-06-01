@@ -1,36 +1,14 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getUserById, getOrg } from "@/lib/config";
+import { NextResponse } from "next/server";
+import { getConfig } from "@/lib/config";
 import { triggerWorkflow } from "@/lib/github";
 
-export async function POST(req: NextRequest) {
+export async function POST() {
   try {
-    const body = (await req.json()) as { userId?: string };
-    const { userId } = body;
-
-    if (!userId || typeof userId !== "string") {
-      return NextResponse.json(
-        { error: "Missing or invalid userId in request body." },
-        { status: 400 }
-      );
-    }
-
-    const user = getUserById(userId);
-    if (!user) {
-      return NextResponse.json(
-        { error: `No user found with id "${userId}".` },
-        { status: 404 }
-      );
-    }
-
-    const org = getOrg();
-    await triggerWorkflow(org, user.repo, user.workflowFile);
-
+    const config = getConfig();
+    await triggerWorkflow(config.org, config.repo, config.workflowFile);
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("POST /api/trigger error:", err);
-    return NextResponse.json(
-      { error: String(err) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: String(err) }, { status: 500 });
   }
 }

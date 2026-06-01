@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { GET } from "@/app/api/builds/route";
+import { NextRequest } from "next/server";
 
 vi.mock("@/lib/github", () => ({
   getLatestWorkflowRun: vi.fn(),
@@ -9,8 +10,10 @@ import { getLatestWorkflowRun } from "@/lib/github";
 
 const mockGetLatestWorkflowRun = vi.mocked(getLatestWorkflowRun);
 
-const user1 = { id: "u1", name: "Alice", repo: "loop-alice", workflowFile: "build.yml", testflightEmail: "alice@example.com" };
-const user2 = { id: "u2", name: "Bob", repo: "loop-bob", workflowFile: "build.yml", testflightEmail: "bob@example.com" };
+const members = [
+  { id: "lisen", name: "Lisen" },
+  { id: "loke", name: "Loke" },
+];
 
 const sampleRun = {
   id: 1,
@@ -20,8 +23,15 @@ const sampleRun = {
   html_url: "https://github.com/org/repo/actions/runs/1",
 };
 
+function makeRequest(url = "http://localhost/api/builds"): NextRequest {
+  return new NextRequest(url);
+}
+
 beforeEach(() => {
   vi.stubEnv("GITHUB_ORG", "test-org");
+  vi.stubEnv("LOOP_REPO", "LoopWorkspace");
+  vi.stubEnv("LOOP_WORKFLOW_FILE", "build_loop.yml");
+  vi.stubEnv("LOOP_MEMBERS", JSON.stringify(members));
 });
 
 afterEach(() => {
@@ -30,42 +40,35 @@ afterEach(() => {
 });
 
 describe("GET /api/builds", () => {
-  it("returns array of { user, run } for each configured user", async () => {
-    vi.stubEnv("LOOP_USERS", JSON.stringify([user1, user2]));
+  it("returns { config, run } on success", async () => {
     mockGetLatestWorkflowRun.mockResolvedValue(sampleRun);
 
-    const res = await GET();
+    const res = await GET(makeRequest());
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body).toEqual([
-      { user: user1, run: sampleRun },
-      { user: user2, run: sampleRun },
-    ]);
+    expect(body.config).toMatchObject({ org: "test-org", repo: "LoopWorkspace" });
+    expect(body.run).toEqual(sampleRun);
   });
 
-  it("returns { user, run: null } when getLatestWorkflowRun throws for one user", async () => {
-    vi.stubEnv("LOOP_USERS", JSON.stringify([user1, user2]));
-    mockGetLatestWorkflowRun
-      .mockResolvedValueOnce(sampleRun)
-      .mockRejectedValueOnce(new Error("GitHub timeout"));
+  it("returns { config, run: null } when getLatestWorkflowRun returns null", async () => {
+    mockGetLatestWorkflowRun.mockResolvedValue(null);
 
-    const res = await GET();
+    const res = await GET(makeRequest());
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body[0]).toEqual({ user: user1, run: sampleRun });
-    expect(body[1]).toEqual({ user: user2, run: null });
+    expect(body.run).toBeNull();
   });
 
-  it("returns 500 with error JSON when getUsers() throws (LOOP_USERS not set)", async () => {
-    vi.stubEnv("LOOP_USERS", "");
+  it("returns 500 with error JSON when getConfig() throws (LOOP_REPO not set)", async () => {
+    vi.stubEnv("LOOP_REPO", "");
 
-    const res = await GET();
+    const res = await GET(makeRequest());
     const body = await res.json();
 
     expect(res.status).toBe(500);
     expect(body).toHaveProperty("error");
-    expect(body.error).toContain("LOOP_USERS");
+    expect(body.error).toContain("LOOP_REPO");
   });
 });

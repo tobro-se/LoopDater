@@ -1,35 +1,25 @@
-export interface LoopUser {
+export interface LoopMember {
   id: string;
   name: string;
+}
+
+export interface LoopConfig {
+  org: string;
   repo: string;
   workflowFile: string;
-  testflightEmail: string;
+  members: LoopMember[];
 }
 
-export function getUsers(): LoopUser[] {
-  const raw = process.env.LOOP_USERS;
-  if (!raw) {
-    throw new Error("LOOP_USERS environment variable is not set.");
-  }
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) {
-      throw new Error("LOOP_USERS must be a JSON array.");
-    }
-    return parsed as LoopUser[];
-  } catch (err) {
-    throw new Error(`Failed to parse LOOP_USERS: ${String(err)}`);
-  }
-}
-
-export function getUserById(id: string): LoopUser | undefined {
-  return getUsers().find((u) => u.id === id);
-}
-
-export function getOrg(): string {
+export function getConfig(): LoopConfig {
   const org = process.env.GITHUB_ORG;
-  if (!org) {
-    throw new Error("GITHUB_ORG environment variable is not set.");
-  }
-  return org;
+  const repo = process.env.LOOP_REPO;
+  const workflowFile = process.env.LOOP_WORKFLOW_FILE || "build_loop.yml";
+  const raw = process.env.LOOP_MEMBERS;
+
+  if (!org) throw new Error("GITHUB_ORG is not set.");
+  if (!repo) throw new Error("LOOP_REPO is not set.");
+  if (!raw) throw new Error("LOOP_MEMBERS is not set.");
+
+  const members = JSON.parse(raw) as LoopMember[];
+  return { org, repo, workflowFile, members };
 }

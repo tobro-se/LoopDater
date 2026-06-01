@@ -3,34 +3,39 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { LoopUser } from "@/lib/config";
+import type { LoopConfig } from "@/lib/config";
 import type { WorkflowRun } from "@/lib/github";
-import UserCard from "@/components/UserCard";
+import BuildCard from "@/components/BuildCard";
 
-interface BuildEntry {
-  user: LoopUser;
+interface BuildData {
+  config: LoopConfig;
   run: WorkflowRun | null;
 }
 
 function SkeletonCard() {
   return (
     <div className="flex animate-pulse flex-col gap-4 rounded-2xl border border-slate-700 bg-slate-800 p-6">
-      <div className="flex items-center gap-4">
-        <div className="h-14 w-14 rounded-full bg-slate-700" />
-        <div className="flex flex-col gap-2">
-          <div className="h-5 w-32 rounded bg-slate-700" />
-          <div className="h-4 w-44 rounded bg-slate-700" />
-        </div>
+      <div className="flex items-center justify-between">
+        <div className="h-6 w-24 rounded bg-slate-700" />
+        <div className="h-7 w-20 rounded-full bg-slate-700" />
       </div>
-      <div className="h-7 w-24 rounded-full bg-slate-700" />
-      <div className="h-4 w-36 rounded bg-slate-700" />
+      <div className="h-4 w-40 rounded bg-slate-700" />
+      <div className="h-4 w-32 rounded bg-slate-700" />
+      <div className="flex gap-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex flex-col items-center gap-1">
+            <div className="h-10 w-10 rounded-full bg-slate-700" />
+            <div className="h-3 w-10 rounded bg-slate-700" />
+          </div>
+        ))}
+      </div>
       <div className="mt-auto h-12 rounded-xl bg-slate-700" />
     </div>
   );
 }
 
 export default function HomePage() {
-  const [builds, setBuilds] = useState<BuildEntry[] | null>(null);
+  const [data, setData] = useState<BuildData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
 
@@ -46,17 +51,17 @@ export default function HomePage() {
     try {
       const res = await fetch(mock ? "/api/builds?mock=true" : "/api/builds");
       if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
+        const body = (await res.json()) as { error?: string };
+        throw new Error(body.error ?? `HTTP ${res.status}`);
       }
-      const data = (await res.json()) as BuildEntry[];
-      setBuilds(data);
+      const body = (await res.json()) as BuildData;
+      setData(body);
       setLastRefreshed(new Date());
       setError(null);
     } catch (err) {
       setError(String(err));
     }
-  }, []);
+  }, [mock]);
 
   useEffect(() => {
     void fetchBuilds();
@@ -90,7 +95,6 @@ export default function HomePage() {
               aria-label="Lock screen"
               className="flex items-center justify-center rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
             >
-              {/* Lock icon */}
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
                 <path fillRule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z" clipRule="evenodd" />
               </svg>
@@ -101,7 +105,7 @@ export default function HomePage() {
 
       {/* Main content */}
       <main className="flex-1 px-4 py-6">
-        <div className="mx-auto max-w-3xl">
+        <div className="mx-auto max-w-xl">
           {/* Last refreshed + manual refresh */}
           <div className="mb-5 flex items-center justify-between">
             <p className="text-xs text-slate-500">
@@ -124,17 +128,12 @@ export default function HomePage() {
             </div>
           )}
 
-          {/* Card grid */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {builds === null
-              ? // Loading skeletons
-                Array.from({ length: 2 }).map((_, i) => (
-                  <SkeletonCard key={i} />
-                ))
-              : builds.map(({ user, run }) => (
-                  <UserCard key={user.id} user={user} run={run} />
-                ))}
-          </div>
+          {/* Card */}
+          {data === null ? (
+            <SkeletonCard />
+          ) : (
+            <BuildCard config={data.config} run={data.run} />
+          )}
         </div>
       </main>
 

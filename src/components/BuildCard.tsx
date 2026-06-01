@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import type { LoopUser } from "@/lib/config";
+import type { LoopConfig } from "@/lib/config";
 import type { WorkflowRun } from "@/lib/github";
 import BuildStatus from "./BuildStatus";
 
-interface UserCardProps {
-  user: LoopUser;
+interface BuildCardProps {
+  config: LoopConfig;
   run: WorkflowRun | null;
 }
 
@@ -26,17 +26,16 @@ function daysUntilExpiry(buildDate: string): number {
   return Math.floor((expiry - Date.now()) / (24 * 60 * 60 * 1000));
 }
 
-function getInitial(name: string): string {
+function getInitials(name: string): string {
   return name.trim().charAt(0).toUpperCase();
 }
 
-export default function UserCard({ user, run }: UserCardProps) {
+export default function BuildCard({ config, run }: BuildCardProps) {
   const [triggering, setTriggering] = useState(false);
   const [triggerError, setTriggerError] = useState<string | null>(null);
   const [triggered, setTriggered] = useState(false);
 
-  const successRun =
-    run?.conclusion === "success" ? run : null;
+  const successRun = run?.conclusion === "success" ? run : null;
   const expiryDays = successRun ? daysUntilExpiry(successRun.created_at) : null;
   const expiryUrgent = expiryDays !== null && expiryDays < 14;
 
@@ -45,11 +44,7 @@ export default function UserCard({ user, run }: UserCardProps) {
     setTriggerError(null);
     setTriggered(false);
     try {
-      const res = await fetch("/api/trigger", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id }),
-      });
+      const res = await fetch("/api/trigger", { method: "POST" });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
         setTriggerError(data.error ?? "Unknown error triggering build.");
@@ -65,32 +60,24 @@ export default function UserCard({ user, run }: UserCardProps) {
 
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-slate-700 bg-slate-800 p-6">
-      {/* Avatar + name */}
-      <div className="flex items-center gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-600 text-2xl font-bold text-white">
-          {getInitial(user.name)}
-        </div>
-        <div>
-          <h2 className="text-xl font-semibold text-slate-100">{user.name}</h2>
-          <p className="text-sm text-slate-400">{user.testflightEmail}</p>
-        </div>
-      </div>
-
-      {/* Status badge */}
-      <div className="flex items-center gap-2">
+      {/* Header row */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold text-slate-100">Loop App</h2>
         <BuildStatus run={run} />
-        {run && (
-          <span className="text-sm text-slate-400">
-            {timeAgo(run.created_at)}
-          </span>
-        )}
       </div>
 
-      {/* TestFlight expiry */}
+      {/* Last built */}
+      {run && (
+        <p className="text-sm text-slate-400">
+          Last built: {timeAgo(run.created_at)}
+        </p>
+      )}
+
+      {/* Expiry */}
       {expiryDays !== null && (
         <p
           className={`text-sm font-medium ${
-            expiryUrgent ? "text-red-400" : "text-slate-300"
+            expiryUrgent ? "text-red-400" : "text-green-400"
           }`}
         >
           {expiryDays > 0
@@ -98,6 +85,23 @@ export default function UserCard({ user, run }: UserCardProps) {
             : "TestFlight build expired"}
         </p>
       )}
+
+      {/* Members */}
+      <div>
+        <p className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-500">
+          Used by
+        </p>
+        <div className="flex flex-wrap gap-4">
+          {config.members.map((member) => (
+            <div key={member.id} className="flex flex-col items-center gap-1">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-base font-bold text-white">
+                {getInitials(member.name)}
+              </div>
+              <span className="text-xs text-slate-400">{member.name}</span>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Trigger feedback */}
       {triggered && (
