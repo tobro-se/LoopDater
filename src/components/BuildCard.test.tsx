@@ -51,6 +51,30 @@ describe("BuildCard – rendering (fake timers)", () => {
     vi.useRealTimers();
   });
 
+  it("shows the last successful build time and date", () => {
+    render(<BuildCard config={config} run={successRun} latest={successRun} />);
+    expect(screen.getByText(/Last successful build: 5 days ago/)).toBeInTheDocument();
+  });
+
+  it("warns to contact support when a failed run is newer than the last success", () => {
+    const failed: WorkflowRun = { ...successRun, id: 9, conclusion: "failure", created_at: "2025-01-14T12:00:00Z" };
+    render(<BuildCard config={config} run={successRun} latest={failed} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/contact support/i);
+    expect(screen.getByText("Ready")).toBeInTheDocument();
+  });
+
+  it("does not warn when the failure is older than the last success", () => {
+    const oldFailed: WorkflowRun = { ...successRun, id: 9, conclusion: "failure", created_at: "2025-01-05T12:00:00Z" };
+    render(<BuildCard config={config} run={successRun} latest={oldFailed} />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows a new-build-running note when a newer run is in progress", () => {
+    const running: WorkflowRun = { ...successRun, id: 10, status: "in_progress", conclusion: null, created_at: "2025-01-15T11:00:00Z" };
+    render(<BuildCard config={config} run={successRun} latest={running} />);
+    expect(screen.getByText("New build running…")).toBeInTheDocument();
+  });
+
   it('renders "Loop App" title', () => {
     render(<BuildCard config={config} run={null} />);
     expect(screen.getByText("Loop App")).toBeInTheDocument();

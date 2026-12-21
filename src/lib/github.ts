@@ -16,13 +16,14 @@ function githubHeaders(): Record<string, string> {
   };
 }
 
-export async function getLatestWorkflowRun(
+async function fetchRuns(
   org: string,
   repo: string,
-  workflowFile: string
-): Promise<WorkflowRun | null> {
+  workflowFile: string,
+  query: string
+): Promise<WorkflowRun[]> {
   const encoded = encodeURIComponent(workflowFile);
-  const url = `https://api.github.com/repos/${org}/${repo}/actions/workflows/${encoded}/runs?per_page=1`;
+  const url = `https://api.github.com/repos/${org}/${repo}/actions/workflows/${encoded}/runs?${query}`;
 
   const res = await fetch(url, {
     headers: githubHeaders(),
@@ -37,26 +38,55 @@ export async function getLatestWorkflowRun(
     );
   }
 
-  const data = (await res.json()) as {
-    workflow_runs: Array<{
-      id: number;
-      status: string | null;
-      conclusion: string | null;
-      created_at: string;
-      html_url: string;
-    }>;
-  };
+  const data = (await res.json()) as { workflow_runs: WorkflowRun[] };
 
-  const run = data.workflow_runs[0];
-  if (!run) return null;
-
-  return {
+  return data.workflow_runs.map((run) => ({
     id: run.id,
     status: run.status,
     conclusion: run.conclusion,
     created_at: run.created_at,
     html_url: run.html_url,
-  };
+  }));
+}
+
+/** Conclusions that mean something actually went wrong (not cancelled/skipped). */
+const FAILED_CONCLUSIONS = ["failure", "timed_out", "startup_failure"];
+
+export function isFailedRun(run: WorkflowRun | null): boolean {
+  return (
+    !!run &&
+    run.status === "completed" &&
+    run.conclusion !== null &&
+    FAILED_CONCLUSIONS.includes(run.conclusion)
+  );
+}
+
+export interface BuildSummary {
+  /** Newest successful run, i.e. the build that is safe to install. */
+  lastSuccess: WorkflowRun | null;
+  /**
+   * Newest run that was not cancelled/skipped (cancelled runs are usually
+   * "nothing to rebuild" and say nothing about build health).
+   */
+  latest: WorkflowRun | null;
+}
+
+export async function getBuildSummary(
+  org: string,
+  repo: string,
+  workflowFile: string
+): Promise<BuildSummary> {
+  const [successRuns, recentRuns] = await Promise.all([
+    fetchRuns(org, repo, workflowFile, "status=success&per_page=1"),
+    fetchRuns(org, repo, workflowFile, "per_page=10"),
+  ]);
+
+  const latest =
+    recentRuns.find(
+      (r) => r.conclusion !== "cancelled" && r.conclusion !== "skipped"
+    ) ?? null;
+
+  return { lastSuccess: successRuns[0] ?? null, latest };
 }
 
 export async function triggerWorkflow(

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { getLatestWorkflowRun, triggerWorkflow } from "@/lib/github";
+import { getBuildSummary, isFailedRun, triggerWorkflow } from "@/lib/github";
 
 const mockFetch = vi.fn();
 
@@ -23,44 +23,88 @@ function makeResponse(body: unknown, ok = true, status = 200) {
   };
 }
 
-describe("getLatestWorkflowRun()", () => {
+const sampleRun = (over: Record<string, unknown> = {}) => ({
+  id: 42,
+  status: "completed",
+  conclusion: "success",
+  created_at: "2025-01-10T10:00:00Z",
+  html_url: "https://github.com/org/repo/actions/runs/42",
+  ...over,
+});
+
+describe("getBuildSummary()", () => {
   it("throws when GITHUB_PAT is not set", async () => {
     vi.stubEnv("GITHUB_PAT", "");
-    await expect(getLatestWorkflowRun("org", "repo", "build.yml")).rejects.toThrow(
+    await expect(getBuildSummary("org", "repo", "build.yml")).rejects.toThrow(
       "GITHUB_PAT environment variable is not set."
     );
   });
 
-  it("returns null when workflow_runs is empty", async () => {
+  it("returns nulls when there are no runs", async () => {
     mockFetch.mockResolvedValue(makeResponse({ workflow_runs: [] }));
-    const result = await getLatestWorkflowRun("org", "repo", "build.yml");
-    expect(result).toBeNull();
+    expect(await getBuildSummary("org", "repo", "build.yml")).toEqual({
+      lastSuccess: null,
+      latest: null,
+    });
   });
 
-  it("returns mapped WorkflowRun on success", async () => {
-    const run = {
-      id: 42,
-      status: "completed",
-      conclusion: "success",
-      created_at: "2025-01-10T10:00:00Z",
-      html_url: "https://github.com/org/repo/actions/runs/42",
-    };
-    mockFetch.mockResolvedValue(makeResponse({ workflow_runs: [run] }));
-    const result = await getLatestWorkflowRun("org", "repo", "build.yml");
-    expect(result).toEqual({
-      id: 42,
-      status: "completed",
-      conclusion: "success",
-      created_at: "2025-01-10T10:00:00Z",
-      html_url: "https://github.com/org/repo/actions/runs/42",
-    });
+  it("queries successful runs separately from recent runs", async () => {
+    mockFetch.mockResolvedValue(makeResponse({ workflow_runs: [] }));
+    await getBuildSummary("org", "repo", "build.yml");
+    const urls = mockFetch.mock.calls.map((c) => c[0] as string);
+    expect(urls.some((u) => u.includes("status=success&per_page=1"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("per_page=10"))).toBe(true);
+  });
+
+  it("skips cancelled and skipped runs when picking the latest run", async () => {
+    const success = sampleRun({ id: 1 });
+    mockFetch.mockImplementation(async (url: string) =>
+      url.includes("status=success")
+        ? makeResponse({ workflow_runs: [success] })
+        : makeResponse({
+            workflow_runs: [
+              sampleRun({ id: 3, conclusion: "cancelled" }),
+              sampleRun({ id: 2, conclusion: "skipped" }),
+              success,
+            ],
+          })
+    );
+    const result = await getBuildSummary("org", "repo", "build.yml");
+    expect(result.lastSuccess?.id).toBe(1);
+    expect(result.latest?.id).toBe(1);
+  });
+
+  it("reports a failed run newer than the last success", async () => {
+    const failed = sampleRun({ id: 5, conclusion: "failure" });
+    const success = sampleRun({ id: 4 });
+    mockFetch.mockImplementation(async (url: string) =>
+      url.includes("status=success")
+        ? makeResponse({ workflow_runs: [success] })
+        : makeResponse({ workflow_runs: [failed, success] })
+    );
+    const result = await getBuildSummary("org", "repo", "build.yml");
+    expect(result.lastSuccess?.id).toBe(4);
+    expect(result.latest?.id).toBe(5);
+    expect(isFailedRun(result.latest)).toBe(true);
   });
 
   it("throws on non-ok response", async () => {
     mockFetch.mockResolvedValue(makeResponse("Unauthorized", false, 401));
-    await expect(getLatestWorkflowRun("org", "repo", "build.yml")).rejects.toThrow(
+    await expect(getBuildSummary("org", "repo", "build.yml")).rejects.toThrow(
       "GitHub API error 401 fetching runs for repo"
     );
+  });
+});
+
+describe("isFailedRun()", () => {
+  it.each(["failure", "timed_out", "startup_failure"])("%s is failed", (c) => {
+    expect(isFailedRun(sampleRun({ conclusion: c }))).toBe(true);
+  });
+  it.each(["success", "cancelled", "skipped"])("%s is not failed", (c) => {
+    expect(isFailedRun(sampleRun({ conclusion: c }))).toBe(false);
+  });
+  it("null is not failed", () => {
+    expect(isFailedRun(null)).toBe(false);
   });
 });
 

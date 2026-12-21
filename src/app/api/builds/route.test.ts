@@ -3,12 +3,12 @@ import { GET } from "@/app/api/builds/route";
 import { NextRequest } from "next/server";
 
 vi.mock("@/lib/github", () => ({
-  getLatestWorkflowRun: vi.fn(),
+  getBuildSummary: vi.fn(),
 }));
 
-import { getLatestWorkflowRun } from "@/lib/github";
+import { getBuildSummary } from "@/lib/github";
 
-const mockGetLatestWorkflowRun = vi.mocked(getLatestWorkflowRun);
+const mockGetBuildSummary = vi.mocked(getBuildSummary);
 
 const members = [
   { id: "lisen", name: "Lisen" },
@@ -36,12 +36,12 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  mockGetLatestWorkflowRun.mockReset();
+  mockGetBuildSummary.mockReset();
 });
 
 describe("GET /api/builds", () => {
-  it("returns { config, run } on success", async () => {
-    mockGetLatestWorkflowRun.mockResolvedValue(sampleRun);
+  it("returns { config, run, latest } on success", async () => {
+    mockGetBuildSummary.mockResolvedValue({ lastSuccess: sampleRun, latest: sampleRun });
 
     const res = await GET(makeRequest());
     const body = await res.json();
@@ -49,16 +49,18 @@ describe("GET /api/builds", () => {
     expect(res.status).toBe(200);
     expect(body.config).toMatchObject({ org: "test-org", repo: "LoopWorkspace" });
     expect(body.run).toEqual(sampleRun);
+    expect(body.latest).toEqual(sampleRun);
   });
 
-  it("returns { config, run: null } when getLatestWorkflowRun returns null", async () => {
-    mockGetLatestWorkflowRun.mockResolvedValue(null);
+  it("returns null run and latest when there are no runs", async () => {
+    mockGetBuildSummary.mockResolvedValue({ lastSuccess: null, latest: null });
 
     const res = await GET(makeRequest());
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(body.run).toBeNull();
+    expect(body.latest).toBeNull();
   });
 
   it("returns 500 with error JSON when getConfig() throws (LOOP_REPO not set)", async () => {
