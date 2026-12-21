@@ -10,6 +10,7 @@ import BuildCard from "@/components/BuildCard";
 interface BuildData {
   config: LoopConfig;
   run: WorkflowRun | null;
+  latest: WorkflowRun | null;
 }
 
 function SkeletonCard() {
@@ -132,7 +133,7 @@ export default function HomePage() {
           {data === null ? (
             <SkeletonCard />
           ) : (
-            <BuildCard config={data.config} run={data.run} />
+            <BuildCard config={data.config} run={data.run} latest={data.latest} />
           )}
         </div>
       </main>

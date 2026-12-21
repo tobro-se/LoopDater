@@ -2,12 +2,16 @@
 
 import { useState } from "react";
 import type { LoopConfig } from "@/lib/config";
+import { isFailedRun } from "@/lib/github";
 import type { WorkflowRun } from "@/lib/github";
 import BuildStatus from "./BuildStatus";
 
 interface BuildCardProps {
   config: LoopConfig;
+  /** Newest successful run. */
   run: WorkflowRun | null;
+  /** Newest non-cancelled run (may be newer than `run`). */
+  latest?: WorkflowRun | null;
 }
 
 function timeAgo(dateStr: string): string {
@@ -30,12 +34,21 @@ function getInitials(name: string): string {
   return name.trim().charAt(0).toUpperCase();
 }
 
-export default function BuildCard({ config, run }: BuildCardProps) {
+export default function BuildCard({ config, run, latest = null }: BuildCardProps) {
   const [triggering, setTriggering] = useState(false);
   const [triggerError, setTriggerError] = useState<string | null>(null);
   const [triggered, setTriggered] = useState(false);
 
-  const successRun = run?.conclusion === "success" ? run : null;
+  const successRun = run;
+  const isNewer = (r: WorkflowRun) =>
+    !run || new Date(r.created_at).getTime() > new Date(run.created_at).getTime();
+  const newerFailure = latest && isFailedRun(latest) && isNewer(latest) ? latest : null;
+  const newerRunning =
+    latest &&
+    (latest.status === "in_progress" || latest.status === "queued") &&
+    isNewer(latest)
+      ? latest
+      : null;
   const expiryDays = successRun ? daysUntilExpiry(successRun.created_at) : null;
   const expiryUrgent = expiryDays !== null && expiryDays < 14;
 
@@ -63,14 +76,40 @@ export default function BuildCard({ config, run }: BuildCardProps) {
       {/* Header row */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold text-slate-100">Loop App</h2>
-        <BuildStatus run={run} />
+        <BuildStatus run={run} latest={latest} />
       </div>
 
       {/* Last built */}
       {run && (
         <p className="text-sm text-slate-400">
-          Last built: {timeAgo(run.created_at)}
+          Last successful build: {timeAgo(run.created_at)} (
+          {new Date(run.created_at).toLocaleDateString()})
         </p>
+      )}
+
+      {/* Newer build in progress */}
+      {newerRunning && (
+        <p className="text-sm text-yellow-300">New build running…</p>
+      )}
+
+      {/* A failure newer than the last success: user should contact support */}
+      {newerFailure && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+        >
+          {run
+            ? "The latest build attempt failed. The build above is still safe to install, but please contact support so the problem can be fixed."
+            : "The latest build failed. Please contact support."}{" "}
+          <a
+            href={newerFailure.html_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2"
+          >
+            Failed run →
+          </a>
+        </div>
       )}
 
       {/* Expiry */}
