@@ -167,7 +167,7 @@ export default function HowToPage() {
                   Something looks wrong — what do I do?
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-slate-400">
-                  If the status shows "Failed" or something unexpected happens,
+                  If the status shows &ldquo;Failed&rdquo; or something unexpected happens,
                   just contact Tobias. Don&apos;t worry — your current Loop app
                   on your phone keeps working while the new build is sorted out.
                 </p>
